@@ -455,15 +455,26 @@ h1, h2, h3, h4, h5, h6, figure {
   margin-right: 10px;
   padding: 2px 10px;
   border-radius: 999px;
-  border: 1px solid #1a1a1a;
-  background: #1a1a1a;
-  color: #fff;
+  border: 1px solid #F10000;
+  background: #fff;
+  color: #F10000;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
   vertical-align: 1px;
 }
+.news-badge-sep {
+  display: inline-block;
+  width: 1px;
+  height: 9px;
+  margin: 0 8px;
+  background: currentColor;
+  opacity: 0.5;
+  vertical-align: -1px;
+}
+/* A stable release, the quieter of the two. */
 .news-badge-minor {
+  border-color: #1a1a1a;
   background: #fff;
   color: #1a1a1a;
 }
@@ -582,27 +593,27 @@ h1, h2, h3, h4, h5, h6, figure {
   background: #f4f4f4;
 }
 
-/* The newest release is the one most people came for; the unreleased revision is the one to be
-   careful with, so it takes the warning colour and the release takes the safe one. */
-.news-item-latest .news-head h2:after,
-.news-item-dev .news-head h2:after {
-  display: inline-block;
-  margin-left: 12px;
-  border-radius: 999px;
+/* Beside the title: "Latest" on the newest stable release, then whether the version is stable yet. */
+.news-head h2 .news-pill,
+.news-head h2 .news-badge {
+  margin: 0 0 0 12px;
   padding: 3px 12px;
   font-size: 12px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: #fff;
   vertical-align: 6px;
 }
-.news-item-latest .news-head h2:after {
-  content: "Latest";
-  background: #1e8e4e;
+.news-pill {
+  display: inline-block;
+  border-radius: 999px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
-.news-item-dev .news-head h2:after {
-  content: "Unstable";
-  background: #F10000;
+.news-pill-latest {
+  border: 1px solid #1e8e4e;
+  background: #1e8e4e;
+  color: #fff;
+}
+.news-head h2 .news-pill-latest + .news-badge {
+  margin-left: 6px;
 }
 .news-error {
   text-align: center;

@@ -175,13 +175,12 @@ function newsChanges(entries) {
   );
 }
 
-/* What kind of release a version is, read off its number: "4.1" is a major update, "0.4.1b" a minor one.
-   A "Badge:" line in data/releases.md takes its place. */
-function newsBadge(version, description) {
-  if (description && description.badge) return '<span class="news-badge">' + commix.escapeHtml(description.badge) + "</span>";
-  if (/^\d+\.\d+\.\d+/.test(version)) return '<span class="news-badge news-badge-minor">Minor update</span>';
-  if (/^\d+\.\d+[a-z]*$/i.test(version)) return '<span class="news-badge">Major update</span>';
-  return "";
+/* Whether a version is stable yet, with a "Badge:" line from data/releases.md ahead of it when there is one. */
+function newsBadge(description, dev) {
+  var state = dev ? "Development" : "Stable";
+  var label = description && description.badge ? commix.escapeHtml(description.badge) + '<span class="news-badge-sep" aria-hidden="true"></span>' : "";
+
+  return '<span class="news-badge' + (dev ? "" : " news-badge-minor") + '">' + label + state + "</span>";
 }
 
 function newsRelease(entry, description, release, isLatest) {
@@ -190,10 +189,10 @@ function newsRelease(entry, description, release, isLatest) {
   var intro = description ? newsIntro(description.body) : "";
   var entries = newsEntries(entry.body);
 
+  var badge = newsBadge(description, entry.dev);
   var meta = entry.dev ?
-    "Unreleased" +
-      '<span class="news-sep" aria-hidden="true">-</span>' +
-      '<a href="' + NEWS_REPO + '/commits/master" target="_blank" rel="noopener noreferrer">follow the commits</a>' :
+
+      '<a href="' + NEWS_REPO + '/commits/master" target="_blank" rel="noopener noreferrer">Watch it being forged &rarr;</a>' :
     commix.escapeHtml(commix.formatMonth(entry.date)) +
       (release && release.prerelease ? ' <span class="news-pre">pre-release</span>' : "") +
       (release ? newsAuthor(release.author) : "");
@@ -203,12 +202,12 @@ function newsRelease(entry, description, release, isLatest) {
       '<header class="news-head">' +
         '<h2><a href="' + commix.safeUrl(link) + '" target="_blank" rel="noopener noreferrer">' +
           "Commix " + commix.escapeHtml(entry.version) + name +
-          (entry.dev ? " In Development" : " Released") + "</a></h2>" +
+          "</a>" +
+          (isLatest && !entry.dev ? '<span class="news-pill news-pill-latest">Latest</span>' : "") +
+          badge +
+        "</h2>" +
         (description && description.tagline ? '<p class="news-tagline">' + newsInline(description.tagline) + "</p>" : "") +
-        '<p class="news-meta">' +
-          newsBadge(entry.version, description) +
-          meta +
-        "</p>" +
+        '<p class="news-meta">' + meta + "</p>" +
       "</header>" +
       (intro ? '<div class="news-summary">' + intro + "</div>" : "") +
       (entries ? newsChanges(entries) : "") +
