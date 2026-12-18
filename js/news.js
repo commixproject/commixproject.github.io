@@ -1,7 +1,12 @@
-/* Builds the news page from the repository's own releases, so a published release is the only
-   thing anyone has to do to update it. */
+/* Builds the news page from commix's own changelog, so adding a version to doc/CHANGELOG.md is the
+   only thing anyone has to do to update it. What a release says beyond its changes, and its name,
+   come from data/releases.md; the GitHub releases only lend each entry its link and its author. */
 
-/* The release notes use a small subset of Markdown: inline code, links, bold and @mentions. */
+var NEWS_REPO = "https://github.com/commixproject/commix";
+var NEWS_CHANGELOG = "https://raw.githubusercontent.com/commixproject/commix/master/doc/CHANGELOG.md";
+var NEWS_DESCRIPTIONS = "/data/releases.md";
+
+/* The changelog uses a small subset of Markdown: inline code, links, bold and @mentions. */
 function newsInline(text) {
   return commix.escapeHtml(text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -41,6 +46,106 @@ function newsEntries(body) {
   return out.join("");
 }
 
+/* What a release says ahead of its changes: paragraphs, "* " lines as a list, a "> " line as a note
+   set apart from the rest, and a "#" line as a heading. */
+function newsIntro(body) {
+  var lines = (body || "").split("\n");
+  var out = [];
+  var para = [];
+  var items = [];
+
+  function flush() {
+    if (para.length) out.push('<p class="news-intro">' + newsInline(para.join(" ")) + "</p>");
+    if (items.length) out.push('<ul class="news-intro-list">' + items.join("") + "</ul>");
+    para = [];
+    items = [];
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line) { flush(); continue; }
+    if (line.indexOf("* ") === 0 || line.indexOf("- ") === 0) {
+      if (para.length) flush();
+      items.push("<li>" + newsInline(line.slice(2).trim()) + "</li>");
+      continue;
+    }
+    if (items.length) flush();
+    if (line.charAt(0) === ">") {
+      flush();
+      out.push('<p class="news-note">' + newsInline(line.replace(/^>\s*/, "")) + "</p>");
+      continue;
+    }
+    if (line.charAt(0) === "#") {
+      flush();
+      out.push('<h3 class="news-subhead">' + newsInline(line.replace(/^#+\s*/, "")) + "</h3>");
+      continue;
+    }
+    para.push(line);
+  }
+  flush();
+
+  return out.join("");
+}
+
+/* One entry per "## Version X (date)" heading; a version with no date yet (e.g. "TBA") is the one
+   still in development. */
+function newsVersions(text) {
+  var parts = (text || "").split(/^## Version /m);
+  var out = [];
+
+  for (var i = 1; i < parts.length; i++) {
+    var end = parts[i].indexOf("\n");
+    var head = (end === -1 ? parts[i] : parts[i].slice(0, end)).match(/^(\S+)\s*\(([^)]*)\)/);
+    if (!head) continue;
+
+    out.push({
+      version: head[1],
+      date: head[2],
+      dev: !/^\d{4}-\d{2}-\d{2}$/.test(head[2]),
+      body: end === -1 ? "" : parts[i].slice(end + 1)
+    });
+  }
+
+  return out;
+}
+
+/* data/releases.md: a "## 4.2 (Talos)" heading per release - the version, and its name if it has
+   one - then, on the lines right under it, an optional "Tagline:" (shown under the title) and
+   "Badge:" (beside the date, in place of the one read off the version), and after those what the
+   release says ahead of its changes. */
+function newsDescriptions(text) {
+  var parts = (text || "").split(/^## /m);
+  var out = {};
+
+  for (var i = 1; i < parts.length; i++) {
+    var lines = parts[i].split("\n");
+    var head = lines[0].match(/^(\S+)(?:\s*\(([^)]+)\))?/);
+    if (!head) continue;
+
+    var entry = { name: head[2] || "", tagline: "", badge: "" };
+    var j = 1;
+    for (; j < lines.length; j++) {
+      var field = lines[j].match(/^\s*(Tagline|Badge)\s*:\s*(.+)$/i);
+      if (!field) break;
+      entry[field[1].toLowerCase()] = field[2].trim();
+    }
+    entry.body = lines.slice(j).join("\n");
+
+    out[head[1]] = entry;
+  }
+
+  return out;
+}
+
+/* The GitHub release of a version, whose tag is "v4.1" or, for older ones, "v3.0-20191111". */
+function newsGithub(releases, version) {
+  for (var i = 0; i < releases.length; i++) {
+    var tag = commix.version(releases[i]);
+    if (tag === version || tag.indexOf(version + "-") === 0) return releases[i];
+  }
+  return null;
+}
+
 /* Who published it, as GitHub reports it. A release made by a token rather than a person has no
    author, so the block is skipped rather than left half-drawn. */
 function newsAuthor(author) {
@@ -58,81 +163,72 @@ function newsAuthor(author) {
   );
 }
 
-function newsRelease(release, isLatest) {
-  var version = commix.version(release);
-  var entries = newsEntries(release.body);
+/* Every release keeps its changelog folded behind a button, so the page reads as a list of releases. */
+function newsChanges(entries) {
+  var list = '<ul class="news-changes">' + entries + "</ul>";
 
   return (
-    '<article class="news-item' + (isLatest ? " news-item-latest" : "") + '">' +
+    '<details class="news-changelog">' +
+      '<summary class="news-more"><span class="news-show">Show changelog</span><span class="news-hide">Hide changelog</span></summary>' +
+      list +
+    "</details>"
+  );
+}
+
+/* What kind of release a version is, read off its number: "4.1" is a major update, "0.4.1b" a minor one.
+   A "Badge:" line in data/releases.md takes its place. */
+function newsBadge(version, description) {
+  if (description && description.badge) return '<span class="news-badge">' + commix.escapeHtml(description.badge) + "</span>";
+  if (/^\d+\.\d+\.\d+/.test(version)) return '<span class="news-badge news-badge-minor">Minor update</span>';
+  if (/^\d+\.\d+[a-z]*$/i.test(version)) return '<span class="news-badge">Major update</span>';
+  return "";
+}
+
+function newsRelease(entry, description, release, isLatest) {
+  var link = entry.dev ? NEWS_REPO + "/commits/master" : (release ? release.html_url : NEWS_REPO + "/releases");
+  var name = description && description.name ? " (" + commix.escapeHtml(description.name) + ")" : "";
+  var intro = description ? newsIntro(description.body) : "";
+  var entries = newsEntries(entry.body);
+
+  var meta = entry.dev ?
+    "Unreleased" +
+      '<span class="news-sep" aria-hidden="true">-</span>' +
+      '<a href="' + NEWS_REPO + '/commits/master" target="_blank" rel="noopener noreferrer">follow the commits</a>' :
+    commix.escapeHtml(commix.formatMonth(entry.date)) +
+      (release && release.prerelease ? ' <span class="news-pre">pre-release</span>' : "") +
+      (release ? newsAuthor(release.author) : "");
+
+  return (
+    '<article class="news-item' + (entry.dev ? " news-item-dev" : (isLatest ? " news-item-latest" : "")) + '">' +
       '<header class="news-head">' +
-        '<h2><a href="' + commix.safeUrl(release.html_url) + '" target="_blank" rel="noopener noreferrer">' +
-          "Commix " + commix.escapeHtml(version) + " Released</a></h2>" +
+        '<h2><a href="' + commix.safeUrl(link) + '" target="_blank" rel="noopener noreferrer">' +
+          "Commix " + commix.escapeHtml(entry.version) + name +
+          (entry.dev ? " In Development" : " Released") + "</a></h2>" +
+        (description && description.tagline ? '<p class="news-tagline">' + newsInline(description.tagline) + "</p>" : "") +
         '<p class="news-meta">' +
-          commix.escapeHtml(commix.formatMonth(release.published_at)) +
-          (release.prerelease ? ' <span class="news-pre">pre-release</span>' : "") +
-          newsAuthor(release.author) +
+          newsBadge(entry.version, description) +
+          meta +
         "</p>" +
       "</header>" +
-      (entries ? '<ul class="news-changes">' + entries + "</ul>" : "") +
+      (intro ? '<div class="news-summary">' + intro + "</div>" : "") +
+      (entries ? newsChanges(entries) : "") +
     "</article>"
   );
 }
 
-/* The unreleased revision on master. It has no GitHub release to read, so the version comes from
-   the same constants the tool prints for itself, and only digits are taken out of them. */
-function newsDev(source) {
-  var stable = /STABLE_RELEASE\s*=\s*True/.test(source);
-  if (stable) return "";
-
-  var num = source.match(/VERSION_NUM\s*=\s*"([0-9][0-9.]*)"/);
-  var rev = source.match(/REVISION\s*=\s*"([0-9]+)"/);
-  if (!num || !rev) return "";
-
-  var version = num[1] + ".dev" + rev[1];
-  var repo = "https://github.com/commixproject/commix";
-
-  return (
-    '<article class="news-item news-item-dev">' +
-      '<header class="news-head">' +
-        '<h2><a href="' + repo + '/commits/master" target="_blank" rel="noopener noreferrer">' +
-          "Commix " + commix.escapeHtml(version) + " In Development</a></h2>" +
-        '<p class="news-meta">Unreleased' +
-          '<span class="news-sep" aria-hidden="true">-</span>' +
-          '<a href="' + repo + '/commits/master" target="_blank" rel="noopener noreferrer">follow the commits</a>' +
-        "</p>" +
-      "</header>" +
-      '<ul class="news-changes"><li>' +
-        "The revision currently on master. Everything here lands in the next stable release; " +
-        "expect it to move under you." +
-      "</li></ul>" +
-    "</article>"
-  );
-}
-
-function loadDev() {
-  return fetch("https://raw.githubusercontent.com/commixproject/commix/master/src/utils/settings.py")
-    .then(function (r) { return r.ok ? r.text() : ""; })
-    .then(newsDev)
-    .catch(function () { return ""; });
-}
-
-/* How many releases are on the page to begin with, and how many each press adds. The archive runs
-   to thirty entries, which is a great deal of changelog to land on. */
-var NEWS_FIRST = 1;
+/* How many versions each press adds. The page opens on everything up to the newest release, so a
+   version in development never pushes it out of sight. */
 var NEWS_STEP = 5;
 
-function newsPager(list, button, releases, latest) {
+function newsPager(list, button, versions, render, first) {
   var shown = 0;
 
   function showMore() {
-    var next = releases.slice(shown, shown + (shown === 0 ? NEWS_FIRST : NEWS_STEP));
-    list.insertAdjacentHTML(
-      "beforeend",
-      next.map(function (r) { return newsRelease(r, r === latest); }).join("")
-    );
+    var next = versions.slice(shown, shown + (shown === 0 ? first : NEWS_STEP));
+    list.insertAdjacentHTML("beforeend", next.map(render).join(""));
     shown += next.length;
 
-    var left = releases.length - shown;
+    var left = versions.length - shown;
     button.hidden = left <= 0;
     if (left > 0) {
       button.textContent = "Show " + Math.min(left, NEWS_STEP) + " older releases";
@@ -143,6 +239,13 @@ function newsPager(list, button, releases, latest) {
   showMore();
 }
 
+/* A text file, or "" when it cannot be had: only the changelog is needed for the page to be drawn. */
+function newsText(url) {
+  return fetch(url)
+    .then(function (r) { return r.ok ? r.text() : ""; })
+    .catch(function () { return ""; });
+}
+
 function loadNews() {
   var list = document.getElementById("news-list");
   if (!list) return;
@@ -150,22 +253,24 @@ function loadNews() {
   var button = document.getElementById("news-more");
 
   Promise.all([
-    fetch(commix.api + "/releases?per_page=30").then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }),
-    loadDev(),
+    newsText(NEWS_CHANGELOG),
+    newsText(NEWS_DESCRIPTIONS),
+    fetch(commix.api + "/releases?per_page=100")
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .catch(function () { return []; }),
   ])
     .then(function (results) {
-      var releases = results[0];
-      var dev = results[1];
-      if (!releases.length) throw new Error("empty");
+      var versions = newsVersions(results[0]);
+      if (!versions.length) throw new Error("empty");
 
-      // The newest stable release, which is not necessarily the first entry.
-      var latest = releases.filter(function (r) { return !r.prerelease && !r.draft; })[0];
+      var descriptions = newsDescriptions(results[1]);
+      var releases = results[2] || [];
+      var latest = versions.filter(function (v) { return !v.dev; })[0];
 
-      list.innerHTML = dev;
-      newsPager(list, button, releases, latest);
+      list.innerHTML = "";
+      newsPager(list, button, versions, function (v) {
+        return newsRelease(v, descriptions[v.version], newsGithub(releases, v.version), v === latest);
+      }, Math.max(1, versions.indexOf(latest) + 1));
     })
     .catch(function () {
       if (button) button.hidden = true;
