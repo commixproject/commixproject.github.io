@@ -201,7 +201,7 @@ function newsRelease(entry, description, release, isLatest) {
     '<article class="news-item' + (entry.dev ? " news-item-dev" : (isLatest ? " news-item-latest" : "")) + '">' +
       '<header class="news-head">' +
         '<h2><a href="' + commix.safeUrl(link) + '" target="_blank" rel="noopener noreferrer">' +
-          "Commix " + commix.escapeHtml(entry.version) + name +
+          "Commix v" + commix.escapeHtml(entry.version) + name +
           "</a>" +
           (isLatest && !entry.dev ? '<span class="news-pill news-pill-latest">Latest</span>' : "") +
           badge +
