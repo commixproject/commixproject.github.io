@@ -90,7 +90,7 @@ function newsIntro(body) {
 /* One entry per "## Version X (date)" heading; a version with no date yet (e.g. "TBA") is the one
    still in development. */
 function newsVersions(text) {
-  var parts = (text || "").split(/^## Version /m);
+  var parts = (text || "").split(/^##[ \t]+Version[ \t]+/m);
   var out = [];
 
   for (var i = 1; i < parts.length; i++) {
@@ -114,7 +114,7 @@ function newsVersions(text) {
    "Badge:" (beside the date, in place of the one read off the version), and after those what the
    release says ahead of its changes. */
 function newsDescriptions(text) {
-  var parts = (text || "").split(/^## /m);
+  var parts = (text || "").split(/^##[ \t]+/m);
   var out = {};
 
   for (var i = 1; i < parts.length; i++) {
