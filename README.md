@@ -20,4 +20,4 @@ python3 -m http.server 8000
 
 ## License
 
-Built on the uBeasa template by freshDesignweb. Commix Project is GPLv3 licensed © 2014-2026.
+Built on the uBeasa template by freshDesignweb. Commix Project is GPLv3 licensed © 2014-2027.

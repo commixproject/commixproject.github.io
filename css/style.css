@@ -257,7 +257,7 @@ h1, h2, h3, h4, h5, h6, figure {
 #ubea-footer .copyright .block {
   display: block;
 }
-/* The hyphen in the year range is a break opportunity, and on a phone it stranded "2026." */
+/* The hyphen in the year range is a break opportunity, and on a phone it stranded "2027." */
 #ubea-footer .copyright .nowrap {
   white-space: nowrap;
 }

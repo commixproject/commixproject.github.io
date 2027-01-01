@@ -22,7 +22,7 @@ class Footer extends HTMLElement {
                   <br>
                   <a href="https://github.com/commixproject/" target="_blank" rel="noopener noreferrer">Commix Project</a>
                   is
-                  <a href="https://github.com/commixproject/commix/wiki/License" target="_blank" rel="noopener noreferrer">GPLv3</a>-licensed<span class="nowrap"> &copy;&nbsp;2014-2026.</span>
+                  <a href="https://github.com/commixproject/commix/wiki/License" target="_blank" rel="noopener noreferrer">GPLv3</a>-licensed<span class="nowrap"> &copy;&nbsp;2014-2027.</span>
                   <br>
                   Made in Greece with
                   <i class="fa fa-heart text-danger" aria-hidden="true"></i>
